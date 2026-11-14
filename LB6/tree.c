@@ -10,31 +10,54 @@
 #include <sys/types.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 // Visualize branch array
 char tree_structure[PATH_MAX];
 
 // Counters, directory_count set to 1, cause we start counting from ./
-long directory_count = 1;
+long directory_count = 0;
 long files_count; 
 
 // Prototypes
+int check_dir(char* path);
 void retrieve_dir_tree(char *directory, int level);
+void print_branch(int level);
+void print_results();
 
-// TODO: add some error handling
-// TODO: Passing path as argument
-
-int main()
+int main(int argc, char* argv[])
 {
-    // Current directory
-    printf(".\n");
+    char* target_dir = ".";
+    switch (argc)
+    {
+    case 2:
+        if(!check_dir(argv[1])) { printf("%s [error opening dir]\n", argv[1]); break; }
+        target_dir = argv[1];
+    case 1:
+        directory_count++;
+        printf("%s\n", target_dir);
+        retrieve_dir_tree(target_dir, 0);
+        break;
+    default:
+        printf("Usage: tree [optional path]\n");
+        return 1;
+    }
 
-    // Retrieving directory tree
-    retrieve_dir_tree(".", 0);
-    
     // Results
-    printf("%ld directories, %ld files\n", directory_count, files_count);
+    print_results();
     return 0;
+}
+
+int check_dir(char* path)
+{
+    struct stat sb;
+    if(stat(path, &sb))
+    {
+        // If path is a directory
+        if(sb.st_mode == S_IFDIR) return 1;
+        else return 0;
+    }
+    else return -1;
 }
 
 // Visualizing branches
@@ -61,6 +84,7 @@ void retrieve_dir_tree(char *directory, int level)
     
     // Getting dir content in alphabetical order and number of elements
     int n = scandir(directory, &namelist, NULL, alphasort);
+    if (n == -1) perror("SCANDIR ERR: ");
 
     // For each dir element
     for (int i = 0; i < n; i++)
@@ -96,4 +120,9 @@ void retrieve_dir_tree(char *directory, int level)
         }
         else files_count++;
     }
+}
+
+void print_results()
+{
+    printf("%ld directories, %ld files\n", directory_count, files_count);
 }
