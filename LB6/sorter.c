@@ -4,6 +4,9 @@
 #define PDF 'P'
 #define IMG 'i'
 #define SOURCE 'S'
+#define MUSIC 'm'
+#define VIDEO 'v'
+#define ARCHIVES 'a'
 
 // Libs
 #include <stdlib.h>
@@ -24,6 +27,13 @@ char source[PATH_MAX];
 char dest[PATH_MAX];
 static FILE *log_file = NULL;
 
+char *documents[] = {".docx", ".doc", ".md", ".txt", NULL};
+char *images[] = {".png", ".jpeg", ".jpg", ".tiff", ".gif", NULL};
+char *sources[] = {".c", ".h", ".cpp", ".py", ".go", NULL};
+char *music[] = {".mp3", ".flac", ".ogg", ".wav", ".opus", NULL};
+char *video[] = {".mp4", ".avi", ".mov", NULL};
+char *archives[] = {".zip", ".rar", ".7z", NULL};
+
 // Prototypes
 int loginit(const char* filename);
 void logclose();
@@ -31,6 +41,7 @@ void printlog(const char *format, ...);
 char* get_resolved_path(char* path);
 void file_sort(char* source);
 char* home_resolve(char*, char*, size_t);
+int inarr(char* target, char** arr, int (*compare)(const char*, const char*));
 
 int main(int argc, char *argv[])
 {
@@ -140,15 +151,17 @@ char* home_resolve(char* path, char* resolved, size_t resolved_size)
     return resolved;
 }
 
-// Mark files with flag
 char categorize_file(char *filename)
 {
     char *ext_ptr = strrchr(filename, '.');
     if (ext_ptr == NULL) return OTHER;
     else if (strcasecmp(".pdf", ext_ptr) == 0) return PDF;    
-    else if (strcasecmp(".txt", ext_ptr) == 0) return DOC;    
-    else if (strcasecmp(".c", ext_ptr) == 0) return SOURCE;    
-    else if (strcasecmp(".jpg", ext_ptr) == 0) return IMG;    
+    else if (inarr(ext_ptr, documents, strcasecmp)) return DOC;    
+    else if (inarr(ext_ptr, sources, strcasecmp)) return SOURCE;    
+    else if (inarr(ext_ptr, images, strcasecmp)) return IMG;    
+    else if (inarr(ext_ptr, archives, strcasecmp)) return ARCHIVES;    
+    else if (inarr(ext_ptr, music, strcasecmp)) return MUSIC;    
+    else if (inarr(ext_ptr, video, strcasecmp)) return VIDEO;    
     return OTHER;
 }
 
@@ -156,24 +169,15 @@ char categorize_file(char *filename)
 void move_file(char *filepath, char flag)
 {
     char dest_path[PATH_MAX]; 
-    switch (flag)
-    {
-    case DOC:
-        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Documents");
-        break;
-    case PDF:
-        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "PDFs");
-        break;
-    case SOURCE:
-        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Sources");
-        break;
-    case IMG:
-        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Images");
-        break;
-    default:
-        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Others");
-        break;
-    }
+
+    if(flag == DOC)             snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Documents");
+    else if(flag == PDF)        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "PDFs");
+    else if(flag == SOURCE)     snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Sources");
+    else if(flag == IMG)        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Images");
+    else if(flag == MUSIC)      snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Music");
+    else if(flag == VIDEO)      snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Videos");
+    else if(flag == ARCHIVES)   snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Archives");
+    else                        snprintf(dest_path, sizeof(dest_path), "%s/%s", dest, "Other");
 
     // Create directory folder if it isnt 
     mkdir(dest_path, 0777);
@@ -216,4 +220,14 @@ void file_sort(char* source)
             move_file(filepath, categorize_file(namelist[i]->d_name));
         }
     }
+}
+
+// Check if some c-string in array
+int inarr(char* target, char** arr, int (*compare)(const char*, const char*))
+{
+    for (int i = 0; arr[i] != NULL; i++)
+    {
+        if (compare(target, arr[i]) == 0) return 1;
+    }
+    return 0;
 }
