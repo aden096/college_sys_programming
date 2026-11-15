@@ -13,7 +13,7 @@
 #include <sys/stat.h>
 
 // Visualize branch array
-char tree_structure[PATH_MAX];
+unsigned char tree_structure[PATH_MAX];
 
 // Counters, directory_count set to 1, cause we start counting from ./
 long directory_count = 0;
@@ -48,6 +48,7 @@ int main(int argc, char* argv[])
     return 0;
 }
 
+// Checks if dir exists
 int check_dir(char* path)
 {
     struct stat sb;

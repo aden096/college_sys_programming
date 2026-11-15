@@ -74,7 +74,6 @@ int main(int argc, char *argv[])
         case 1:
             // Destination dir may not exist, try resolve it, on fail create it
             home_resolve(optarg, dest, PATH_MAX);
-            printf("%s \n", dest);
             char *ptr = realpath(dest, dest); 
             if (ptr == NULL)
             {
