@@ -6,7 +6,7 @@
 #include <chrono>
 #include <format>
 #include <iomanip>
-#include <bits/stdc++.h>
+
 
 struct LogEntry
 {
@@ -27,7 +27,7 @@ private:
     uint total_response_t = 0;
     std::unordered_map<std::string, int> ip_table;
     std::unordered_map<std::string, int> url_table;
-    size_t checksum;
+    size_t checksum = 0;
 
 public:
     void add(LogEntry entry, size_t h)
