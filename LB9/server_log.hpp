@@ -6,6 +6,7 @@
 #include <chrono>
 #include <format>
 #include <iomanip>
+#include <bits/stdc++.h>
 
 struct LogEntry
 {
@@ -26,9 +27,10 @@ private:
     uint total_response_t = 0;
     std::unordered_map<std::string, int> ip_table;
     std::unordered_map<std::string, int> url_table;
+    size_t checksum;
 
 public:
-    void add(LogEntry entry)
+    void add(LogEntry entry, size_t h)
     {
         entry_counter++;
         if (entry.status_code >= 500)
@@ -36,16 +38,18 @@ public:
         total_response_t += entry.response_time_ms;
         ip_table[entry.ip] += 1;
         url_table[entry.url] += 1;
+        checksum ^= h;
     }
 
     uint entry_count() { return entry_counter; }
     uint server_err_count() { return serr_counter; }
     uint total_response_time() { return total_response_t; }
+    size_t get_checksum() {return checksum; }
 
     std::unordered_map<std::string, int> get_ip_freq() { return ip_table; }
     std::unordered_map<std::string, int> get_url_freq() { return url_table; }
 
-    void merge(LogStatistics &other)
+    void merge(LogStatistics other)
     {
         this->entry_counter += other.entry_counter;
         this->serr_counter += other.serr_counter;
@@ -62,6 +66,7 @@ public:
         {
             this->url_table[k.first] += k.second;
         }
+        this->checksum ^= other.checksum;
     }
 
     static LogStatistics merge(LogStatistics &source, LogStatistics &other)
@@ -83,6 +88,8 @@ public:
             merged.url_table[k.first] += k.second;
         }
 
+        merged.checksum = source.checksum;
+        merged.checksum ^= other.checksum;
         return merged;
     }
 };
