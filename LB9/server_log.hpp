@@ -85,34 +85,6 @@ public:
         this->checksum ^= other.checksum;
     }
 
-    /*
-    // Merge two statistics obj and return new one(idk works it or not btw)
-    static LogStatistics merge(LogStatistics &source, LogStatistics &other)
-    {
-        LogStatistics merged;
-        merged.entry_counter = other.entry_counter + source.entry_counter;
-        merged.serr_counter = other.serr_counter + source.serr_counter;
-        merged.total_response_t = other.total_response_t + source.total_response_t;
-
-        // Table merging
-        merged.ip_table = source.ip_table;
-        merged.url_table = source.url_table;
-
-        for (auto k : other.ip_table)
-        {
-            merged.ip_table[k.first] += k.second;
-        }
-        for (auto k : other.url_table)
-        {
-            merged.url_table[k.first] += k.second;
-        }
-
-        merged.checksum = source.checksum;
-        merged.checksum ^= other.checksum;
-        return merged;
-    }
-*/
-    
     // == operator overloading
     constexpr bool operator== (const LogStatistics& other) const
     {
