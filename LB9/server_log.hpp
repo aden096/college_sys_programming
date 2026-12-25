@@ -7,7 +7,7 @@
 #include <format>
 #include <iomanip>
 
-
+// Log entry struct
 struct LogEntry
 {
     std::string ip;
@@ -16,9 +16,10 @@ struct LogEntry
     std::string url;
     std::string protocol;
     int status_code = 0;
-    int response_time_ms = 0.0;
+    int response_time_ms = 0;
 };
 
+// Class that represent log statistic data
 class LogStatistics
 {
 private:
@@ -30,6 +31,8 @@ private:
     size_t checksum = 0;
 
 public:
+    
+    // Adding new entry
     void add(LogEntry entry, size_t h)
     {
         entry_counter++;
@@ -38,23 +41,27 @@ public:
         total_response_t += entry.response_time_ms;
         ip_table[entry.ip] += 1;
         url_table[entry.url] += 1;
-        checksum ^= h;
+        
+        // Combining hashes
+        checksum ^= h;  
     }
 
-    uint entry_count() { return entry_counter; }
-    uint server_err_count() { return serr_counter; }
-    uint total_response_time() { return total_response_t; }
-    size_t get_checksum() {return checksum; }
+    uint entry_count() { return entry_counter; }            // Get entry count
+    uint server_err_count() { return serr_counter; }        // Get server error count
+    uint total_response_time() { return total_response_t; } // Get total response time
+    size_t get_checksum() {return checksum; }               // Get checksum of statistics data
 
-    std::unordered_map<std::string, int> get_ip_freq() { return ip_table; }
-    std::unordered_map<std::string, int> get_url_freq() { return url_table; }
+    std::unordered_map<std::string, int> get_ip_freq() { return ip_table; }     // Get IP frequency table
+    std::unordered_map<std::string, int> get_url_freq() { return url_table; }   // Get URL frequency table
 
+    // Merging current statistics obj with other one
     void merge(LogStatistics other)
     {
         this->entry_counter += other.entry_counter;
         this->serr_counter += other.serr_counter;
         this->total_response_t += other.total_response_t;
 
+        // Merging tables
         this->ip_table.merge(other.ip_table);
         this->url_table.merge(other.url_table);
 
@@ -66,9 +73,12 @@ public:
         {
             this->url_table[k.first] += k.second;
         }
+
+        // Combine checksums
         this->checksum ^= other.checksum;
     }
 
+    // Merge two statistics obj and return new one(idk works it or not btw)
     static LogStatistics merge(LogStatistics &source, LogStatistics &other)
     {
         LogStatistics merged;
@@ -76,6 +86,7 @@ public:
         merged.serr_counter = other.serr_counter + source.serr_counter;
         merged.total_response_t = other.total_response_t + source.total_response_t;
 
+        // Table merging
         merged.ip_table = source.ip_table;
         merged.url_table = source.url_table;
 
@@ -94,7 +105,7 @@ public:
     }
 };
 
-
+// Generating sample log file
 void generate_server_logs(std::size_t request_count, const std::string &filename)
 {
     std::ofstream out(filename);
@@ -103,14 +114,15 @@ void generate_server_logs(std::size_t request_count, const std::string &filename
         throw std::runtime_error("Не удалось открыть файл для записи: " + filename);
     }
 
+    // Randomization (found on stackoverflow btw)
     std::random_device rd;
     std::mt19937 gen(rd());
 
-    // Диапазоны для IPv4
+    // IPv4 distributions
     std::uniform_int_distribution<int> ip_edge(1, 254);
     std::uniform_int_distribution<int> ip_mid(0, 255);
 
-    // Наборы значений для случайного выбора
+    // Variants of 
     const std::array<std::string, 2> methods = {"GET", "POST"};
     const std::array<std::string, 3> protocols = {"HTTP/1.0", "HTTP/1.1", "HTTP/2.0"};
     const std::array<std::string, 2> api_versions = {"v1", "v2"};
@@ -121,32 +133,34 @@ void generate_server_logs(std::size_t request_count, const std::string &filename
 
     const std::array<int, 10> status_codes = {200, 201, 204, 301, 400, 401, 403, 404, 500, 503};
 
+    // Distributions for picked variants
     std::uniform_int_distribution<std::size_t> method_dist(0, methods.size() - 1);
     std::uniform_int_distribution<std::size_t> proto_dist(0, protocols.size() - 1);
     std::uniform_int_distribution<std::size_t> ver_dist(0, api_versions.size() - 1);
     std::uniform_int_distribution<std::size_t> res_dist(0, resources.size() - 1);
     std::uniform_int_distribution<std::size_t> code_dist(0, status_codes.size() - 1);
-    std::uniform_int_distribution<std::size_t> duration_dist(0, 1500); // время обработки в мс
+    std::uniform_int_distribution<std::size_t> duration_dist(0, 1500); // Response time in ms
 
     auto now = std::chrono::system_clock::now();
 
     for (std::size_t i = 0; i < request_count; ++i)
     {
-        // 1. Случайный IP-адрес
+        // Random ip generate
         std::string ip = std::to_string(ip_edge(gen)) + "." +
                          std::to_string(ip_mid(gen)) + "." +
                          std::to_string(ip_mid(gen)) + "." +
                          std::to_string(ip_edge(gen));
 
-        // 3. Метод, URL и HTTP-протокол
+        // Method, URL and HTTP-protocol
         const std::string &method = methods[method_dist(gen)];
         std::string url = "/api/" + api_versions[ver_dist(gen)] + "/" + resources[res_dist(gen)];
         const std::string &protocol = protocols[proto_dist(gen)];
 
-        // 4. Код ответа и время обработки запроса
+        // Code and response time
         int status = status_codes[code_dist(gen)];
         double response_time_ms = duration_dist(gen);
 
+        // Adding response time to start time(trying to make logs more realistic)
         now += std::chrono::milliseconds((int)response_time_ms);
 
         out << ip << " ["
@@ -157,16 +171,21 @@ void generate_server_logs(std::size_t request_count, const std::string &filename
     }
 }
 
+// Parsing string with log entry
 LogEntry parse_log_line(std::string e, char delimeter)
 {
     std::vector<std::string> parsed;
     int pos = 0;
+    
+    // Split into tokens
     while ((pos = e.find(delimeter)) != std::string::npos)
     {
-        int delimeter_index = e.find(' ');
+        int delimeter_index = e.find(delimeter);
         parsed.push_back(e.substr(0, delimeter_index));
         e = e.erase(0, pos + 1);
     }
+
+    // Try to make LogEntry
     LogEntry ls;
     try
     {
@@ -179,6 +198,7 @@ LogEntry parse_log_line(std::string e, char delimeter)
         ls.response_time_ms = stoi(e);
 
     }
+    // Fails if some field is missing
     catch(const std::exception& e)
     {
         return ls;
@@ -187,6 +207,7 @@ LogEntry parse_log_line(std::string e, char delimeter)
     
 }
 
+// Simple print out LogEntry struct
 void print_log_entry(LogEntry le)
 {
     std::cout << le.ip << ' '
