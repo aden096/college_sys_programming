@@ -26,8 +26,7 @@ void print_benchmark_table(const std::vector<BenchmarkResult>& results);
 void print_top(const std::vector<std::pair<std::string, int>>& toplist, size_t top_limit);
 void start_benchmark(const std::string& filename);
 
-LogStatistics process_logs(const std::string& batch);
-LogStatistics process_logs_with_stream(std::istream& is);
+LogStatistics process_logs(std::istream& is);
 LogStatistics multiple_threads(const std::string& filename, int thread_num);
 LogStatistics single_thread(const std::string& filename);
 
@@ -115,7 +114,7 @@ LogStatistics single_thread(const std::string& filename)
         std::cerr << "Unable to open file: " << filename << std::endl;
         return LogStatistics{};
     }
-    return process_logs_with_stream(file);
+    return process_logs(file);
 }
 
 // Multiple thread analysis
@@ -128,7 +127,14 @@ LogStatistics multiple_threads(const std::string& filename, int thread_num)
     auto batches = make_log_batches(filename, 5000);
     futures.reserve(batches.size());
     for (auto& b : batches)
-        futures.push_back(pool.submit(process_logs, std::move(b)));
+    {
+        // Process_logs and sstr encapsulated inside lambda
+        // Without it compiling ends up with huge bunch of warning and errors(i guess becouse of stream object isnt copyable)
+        futures.push_back(pool.submit([](std::string batch) {
+            std::istringstream sstr(std::move(batch));
+            return process_logs(sstr);
+        }, std::move(b)));
+    }
 
     pool.shutdown();
 
@@ -169,33 +175,16 @@ std::vector<std::string> make_log_batches(const std::string &filename, int batch
     return batches;
 }
 
-// Thread task - batch processing
-LogStatistics process_logs(const std::string &batch)
+// Stream-based log processing (used for both file stream and string batches)
+LogStatistics process_logs(std::istream& is)
 {
     LogStatistics ls;
-
-    std::stringstream sstr(batch);  // Stringstream from batch
     std::string entry;              // Entry buffer
     std::hash<std::string> h;       // Hash entry
 
-    while (std::getline(sstr, entry))
-    {
-        // Parsing log entry into LogEntry object
-        auto data = parse_log_line(entry, ' ');
-        ls.add(data, h(entry));
-    }
-    return ls;
-}
-
-// Reads from stream object (idk why it exists)
-LogStatistics process_logs_with_stream(std::istream& is)
-{    
-    LogStatistics ls;
-    std::string entry;
-    std::hash<std::string> h;
-
     while (std::getline(is, entry))
     {
+        // Parsing log entry into LogEntry object
         auto data = parse_log_line(entry, ' ');
         ls.add(data, h(entry));
     }
