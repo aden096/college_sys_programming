@@ -103,6 +103,17 @@ public:
         merged.checksum ^= other.checksum;
         return merged;
     }
+
+    // == operator overloading
+    constexpr bool operator== (const LogStatistics& other) const
+    {
+        return  (entry_counter == other.entry_counter) and
+                (serr_counter == other.serr_counter) and
+                (total_response_t == other.total_response_t) and
+                (ip_table == other.ip_table) and
+                (url_table == other.url_table) and
+                (checksum == other.checksum);
+    }
 };
 
 // Generating sample log file
@@ -111,7 +122,7 @@ void generate_server_logs(std::size_t request_count, const std::string &filename
     std::ofstream out(filename);
     if (!out.is_open())
     {
-        throw std::runtime_error("Не удалось открыть файл для записи: " + filename);
+        throw std::runtime_error("File open failed: " + filename);
     }
 
     // Randomization (found on stackoverflow btw)

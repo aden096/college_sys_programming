@@ -7,10 +7,11 @@
 class ThreadPool
 {
 private:
-    std::vector<std::thread> workers;
-    SafeQueue<std::function<void()>> tasks;
-    bool stopped = false;
+    std::vector<std::thread> workers;       // Threads
+    SafeQueue<std::function<void()>> tasks; // Tasks
+    bool stopped = false;                   // ThreadPool stop flag
 
+    // Thread tasking
     void do_tasks()
     {
         std::function<void()> task;

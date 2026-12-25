@@ -89,10 +89,8 @@ void start_benchmark(const std::string& filename)
         double speedup = (time_ms > 0.0) ? (single_time_ms / time_ms) : 0.0;
         std::string validation;
         
-        if (multi_ls.entry_count() != single_ls.entry_count() || multi_ls.get_checksum() != single_ls.get_checksum())
-            validation = "Mismatch";
-        else if (time_ms < single_time_ms) validation = "Faster";
-        else validation = "Not faster";
+        if (multi_ls == single_ls) validation = "[ OK ]";
+        else validation = "[ MISMATCH ]";
 
         results.push_back({
             "Multi-thread (" + std::to_string(threads) + ")",
