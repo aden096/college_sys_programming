@@ -54,6 +54,13 @@ public:
     std::unordered_map<std::string, int> get_ip_freq() { return ip_table; }     // Get IP frequency table
     std::unordered_map<std::string, int> get_url_freq() { return url_table; }   // Get URL frequency table
 
+    // Caluculate server average response time
+    double get_avg_response_time()
+    {
+        if (entry_counter == 0) return 0.0;
+        return (double) total_response_t / entry_counter;
+    }
+
     // Merging current statistics obj with other one
     void merge(LogStatistics other)
     {
@@ -78,6 +85,7 @@ public:
         this->checksum ^= other.checksum;
     }
 
+    /*
     // Merge two statistics obj and return new one(idk works it or not btw)
     static LogStatistics merge(LogStatistics &source, LogStatistics &other)
     {
@@ -103,7 +111,8 @@ public:
         merged.checksum ^= other.checksum;
         return merged;
     }
-
+*/
+    
     // == operator overloading
     constexpr bool operator== (const LogStatistics& other) const
     {
@@ -228,4 +237,20 @@ void print_log_entry(LogEntry le)
               << le.protocol << ' '
               << le.status_code << ' '
               << le.response_time_ms << std::endl;
+}
+
+// Stream-based log processing (used for both file stream and string batches)
+LogStatistics process_logs(std::istream& is)
+{
+    LogStatistics ls;
+    std::string entry;              // Entry buffer
+    std::hash<std::string> h;       // Hash entry
+
+    while (std::getline(is, entry))
+    {
+        // Parsing log entry into LogEntry object
+        auto data = parse_log_line(entry, ' ');
+        ls.add(data, h(entry));
+    }
+    return ls;
 }

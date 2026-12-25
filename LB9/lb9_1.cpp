@@ -17,11 +17,11 @@ int default_task(int x, int y)
 }
 
 // Task that should throw an exception
-std::string exception_task(ThreadPool *tp, std::shared_future<void> pool_stopped_signal)
+std::string exception_task(ThreadPool *tp)
 {
-    // Waiting for signal from main thread
-    pool_stopped_signal.wait();
-
+    // Some delay
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    
     // Trying to submit new task
     tp->submit([](){});
     return "Done!";
@@ -33,20 +33,13 @@ void test_threadpool_shutdown_exception()
     std::cout << "=== Test #1: Exception test and std::future ===\n";
     ThreadPool pool(4);
 
-    // Promise<> - obj that promises set some value to future<>
-    std::promise<void> stop_promise;
-
-    // shared_future - future<> that can be accessed form another thread(signalize problematic thread)
-    std::shared_future<void> stop_signal = stop_promise.get_future().share();
-
     // Submiting tasks
     auto f1 = pool.submit(default_task, 8, 7);
     auto f2 = pool.submit(default_task, 4, 5);
-    auto f3 = pool.submit(exception_task, &pool, stop_signal);
+    auto f3 = pool.submit(exception_task, &pool);
 
     // Closing thread pool and signalizing problematic thread
     pool.shutdown();
-    stop_promise.set_value();
     std::cout << "Pool stopped!\n";
 
     // Output from normal tasks

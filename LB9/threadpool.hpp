@@ -7,6 +7,7 @@
 class ThreadPool
 {
 private:
+    mutable std::mutex mtx;
     std::vector<std::thread> workers;       // Threads
     SafeQueue<std::function<void()>> tasks; // Tasks
     bool stopped = false;                   // ThreadPool stop flag
@@ -41,9 +42,6 @@ public:
     template <typename F, typename... Args>
     auto submit(F &&f, Args &&...args) -> std::future<std::invoke_result_t<F, Args...>>
     {
-        // If ThreadPool is stopped throw runtime error
-        if (stopped) { throw std::runtime_error("New tasks cant be submited. Pool is closed."); }
-
         // Get task return type
         using rettype = std::invoke_result_t<F, Args...>;
 
@@ -55,9 +53,18 @@ public:
         // future<> - object that will save return value of async task
         std::future<rettype> res = task_ptr->get_future();
 
-        // Pushing to SafeQueue callable shared pointer
-        tasks.push([task_ptr]()
-                    { (*task_ptr)(); });
+        // Pushing to SafeQueue callable shared pointer 
+        // Prevent race condition with stopped variable
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+
+            // If ThreadPool is stopped throw runtime error
+            // if (stopped) { throw std::runtime_error("New tasks cant be submited. Pool is closed."); }
+            if (stopped)
+                throw std::runtime_error("New tasks cant be submited. Pool is closed.");
+
+            tasks.push([task_ptr]() { (*task_ptr)(); });
+        }
 
         // Return future
         return res;
@@ -66,20 +73,28 @@ public:
     // Stop submitting new tasks and let pool-thread complete all tasks from pool
     void shutdown() 
     { 
-        stopped = true; 
-        tasks.shutdown();
-    }
-
-    // ThreadPool destructor
-    ~ThreadPool()
-    {
-        tasks.shutdown();
+        // Mutex scope that prevent race condition with stopped variable
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            //if not stopped then stop
+            if (!stopped)
+            {
+                stopped = true; 
+                tasks.shutdown();
+            }
+        }
+        
+        // Join all threads
         for (auto &worker : workers)
         {
-            if (worker.joinable())
+            // Not joining pool thread that called this method 
+            if (worker.joinable() && worker.get_id() != std::this_thread::get_id())
             {
                 worker.join();
             }
         }
     }
+
+    // ThreadPool destructor
+    ~ThreadPool() { shutdown(); }
 };

@@ -17,7 +17,7 @@ struct BenchmarkResult
     std::string configuration;
     double time_ms;
     double speedup;
-    std::string validation;
+    bool is_valid;
 };
 
 // Prototypes
@@ -26,7 +26,6 @@ void print_benchmark_table(const std::vector<BenchmarkResult>& results);
 void print_top(const std::vector<std::pair<std::string, int>>& toplist, size_t top_limit);
 void start_benchmark(const std::string& filename);
 
-LogStatistics process_logs(std::istream& is);
 LogStatistics multiple_threads(const std::string& filename, int thread_num);
 LogStatistics single_thread(const std::string& filename);
 
@@ -73,7 +72,7 @@ void start_benchmark(const std::string& filename)
     auto end = std::chrono::steady_clock::now();
     double single_time_ms = std::chrono::duration<double, std::milli>(end - start).count();
 
-    results.push_back({"Single-thread (1)", single_time_ms, 1.0, "Baseline"});
+    results.push_back({"Single-thread (1)", single_time_ms, 1.0, true});
 
     // Thread benchmarking
     const std::vector<int> thread_configs = {2, 4, 12};
@@ -86,10 +85,10 @@ void start_benchmark(const std::string& filename)
 
         // Speed up calculation and validation mark
         double speedup = (time_ms > 0.0) ? (single_time_ms / time_ms) : 0.0;
-        std::string validation;
+        bool validation;
         
-        if (multi_ls == single_ls) validation = "[ OK ]";
-        else validation = "[ MISMATCH ]";
+        if (multi_ls == single_ls) validation = true;
+        else validation = false;
 
         results.push_back({
             "Multi-thread (" + std::to_string(threads) + ")",
@@ -175,22 +174,6 @@ std::vector<std::string> make_log_batches(const std::string &filename, int batch
     return batches;
 }
 
-// Stream-based log processing (used for both file stream and string batches)
-LogStatistics process_logs(std::istream& is)
-{
-    LogStatistics ls;
-    std::string entry;              // Entry buffer
-    std::hash<std::string> h;       // Hash entry
-
-    while (std::getline(is, entry))
-    {
-        // Parsing log entry into LogEntry object
-        auto data = parse_log_line(entry, ' ');
-        ls.add(data, h(entry));
-    }
-    return ls;
-}
-
 // Getting top-sorted vector from frequency table
 std::vector<std::pair<std::string, int>> get_top_freq(const std::unordered_map<std::string, int>& freq_t, size_t limit)
 {
@@ -235,9 +218,7 @@ void print_log_summary(LogStatistics& ls, size_t top_limit)
     uint entries = ls.entry_count();    
     
     // Calculating average response time with 0 case processing
-    double avg_time_ms = entries > 0
-                             ? static_cast<double>(ls.total_response_time()) / entries
-                             : 0.0;
+    double avg_time_ms = ls.get_avg_response_time();
     
     auto top_ips = get_top_freq(ls.get_ip_freq(), top_limit);
     auto top_urls = get_top_freq(ls.get_url_freq(), top_limit);
@@ -283,6 +264,6 @@ void print_benchmark_table(const std::vector<BenchmarkResult>& results)
                   << std::setw(12) << speedup_ss.str()
                   << "  "
                   << std::left
-                  << std::setw(14) << r.validation << '\n';
+                  << std::setw(14) << (r.is_valid ? "[ OK ]" : "[ MISS ]") << '\n';
     }
 }

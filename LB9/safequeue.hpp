@@ -64,7 +64,7 @@ public:
         std::lock_guard<std::mutex> lock(mtx);
 
         // Nothing to return
-        if (q.empty() or stop) return std::nullopt;
+        if (q.empty()) return std::nullopt;
 
         // Return front element 
         T out = std::move(q.front());
